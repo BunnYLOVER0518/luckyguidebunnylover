@@ -2,8 +2,15 @@
   'use strict';
   const GRADES = ['일반','희귀','영웅','전설','신화'];
   const COSTS = [5,10,20,30];
-  const createState = () => ({slots:Array(5).fill(null),keys:0,rolls:0});
-  const matches = (slot,goal) => slot && slot.id===goal.id && slot.grade===goal.grade && slot.percent>=goal.percent;
+  const GRADE_WEIGHTS = [35,30,25,9,1];
+  const PITY_LIMIT = 500;
+  function drawGrade(random) {
+    const value=random()*100;let threshold=0;
+    for(let i=0;i<GRADE_WEIGHTS.length;i++){threshold+=GRADE_WEIGHTS[i];if(value<threshold)return i;}
+    return 4;
+  }
+  const createState = () => ({slots:Array(5).fill(null),keys:0,rolls:0,gauge:0});
+  const matches = (slot,goal) => slot && slot.id===goal.id && (slot.grade>goal.grade || (slot.grade===goal.grade && slot.percent>=goal.percent));
   // Maximum one-to-one matching: a single figure cannot satisfy two goals.
   function matchGoals(slots,goals) {
     const owner=Array(5).fill(-1);
@@ -47,17 +54,21 @@
     const pool=[...new Set(ids)].filter(id=>!lockedIds.includes(id));
     if(new Set(lockedIds).size!==lockedIds.length||pool.length<5-lockedIds.length)throw new Error('중복 없이 5칸을 채울 블롭 자료가 부족합니다.');
     const paid=cost(state),changed=new Set();
+    const guaranteed=state.gauge>=PITY_LIMIT;
+    const unlocked=state.slots.map((slot,i)=>slot?.locked?-1:i).filter(i=>i>=0);
+    const guaranteedSlot=guaranteed?unlocked[Math.floor(random()*unlocked.length)]:-1;
+    if(guaranteed)state.gauge-=PITY_LIMIT;
     state.slots=state.slots.map((slot,i)=>{
       if(slot?.locked)return slot;
       changed.add(i);
       const [id]=pool.splice(Math.floor(random()*pool.length),1);
-      return {id,grade:Math.floor(random()*5),percent:Math.floor(random()*101),locked:false};
+      return {id,grade:i===guaranteedSlot?4:drawGrade(random),percent:Math.floor(random()*101),locked:false};
     });
-    state.keys+=paid;state.rolls++;
+    state.keys+=paid;state.rolls++;state.gauge+=paid;
     autoLock(state,goals,changed);
-    return {paid,done:complete(state,goals)};
+    return {paid,guaranteed,done:complete(state,goals)};
   }
-  const api={GRADES,COSTS,createState,matches,matchGoals,complete,lockCount,cost,autoLock,toggleLock,roll};
+  const api={GRADES,COSTS,GRADE_WEIGHTS,PITY_LIMIT,drawGrade,createState,matches,matchGoals,complete,lockCount,cost,autoLock,toggleLock,roll};
   if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
   const root=document.getElementById('blobSimulator');if(!root)return;
   const figures=window.BLOB_FIGURE_DATA||[],ids=figures.map(f=>f.id),byId=new Map(figures.map(f=>[f.id,f]));
@@ -66,15 +77,15 @@
   let state=createState(),goals=[],running=false,generation=0;
   const defaults=['one-eye-blob','water-blob','santa-blob','bread-blob','cola-blob'];
   root.innerHTML=`<header><p class="bls-eyebrow">BLOB FIGURE LAB</p><h2>블롭 피규어 뽑기</h2><p>원하는 5칸을 완성하기까지, 열쇠가 얼마나 필요할까요?</p></header>
-  <div class="bls-rules"><span>블롭 ${ids.length}종 · 중복 없이 균등 추첨</span><span>등급별 20%</span><span>퍼센트 0~100 정수 · 균등</span></div>
-  <section class="bls-goals"><h3>원하는 블롭 설정</h3><p>최대 5개 목표를 설정하세요. 선택한 <strong>등급과 동일하고 퍼센트가 목표 이상</strong>이면 충족합니다. 블롭 종류는 목표 사이에 중복으로 지정할 수 없습니다.</p>
+  <div class="bls-rules"><span>블롭 ${ids.length}종 · 중복 없이 균등 추첨</span><span>일반 35% · 희귀 30% · 영웅 25% · 전설 9% · 신화 1%</span><span>퍼센트 0~100 정수 · 균등</span></div>
+  <section class="bls-goals"><h3>원하는 블롭 설정</h3><p>최대 5개 목표를 설정하세요. 선택한 <strong>등급이 목표보다 높거나, 같은 등급에서 퍼센트가 목표 이상</strong>이면 충족합니다. 블롭 종류는 목표 사이에 중복으로 지정할 수 없습니다.</p>
   <div class="bls-goal-list">${defaults.map((id,i)=>`<div class="bls-goal" data-goal="${i}"><label class="bls-goal-use"><input type="checkbox" checked aria-label="목표 ${i+1} 사용">목표 ${i+1}</label><label>블롭<button type="button" class="bls-kind" value="${id}" aria-label="목표 ${i+1} 블롭 선택" aria-haspopup="dialog"><img src="${byId.get(id).image}" alt=""><span>${esc(byId.get(id).name)}</span><span aria-hidden="true">▾</span></button></label><label>등급<select class="bls-grade" aria-label="목표 ${i+1} 등급">${GRADES.map((g,j)=>`<option value="${j}" ${j===4?'selected':''}>${g}</option>`).join('')}</select></label><label>최소 퍼센트<div class="bls-percent-field"><input type="number" class="bls-percent" min="0" max="100" step="1" value="80" aria-label="목표 ${i+1} 최소 퍼센트"><span>%</span></div></label><span class="bls-goal-state"></span></div>`).join('')}</div>
   <p class="bls-help">목표에 맞는 결과는 최대 3개까지 자동 잠금됩니다. 동시에 여러 개가 맞으면 최소 퍼센트가 높은 목표부터, 같으면 목표 순서대로 잠급니다. 설정 변경 시 현재 결과와 누적 사용량이 초기화됩니다.</p></section>
   <section class="bls-results" aria-label="뽑기 결과"><div class="bls-result-head"><h3>나의 피규어 5칸</h3><span class="bls-lock-count"></span></div><p class="bls-help">카드를 터치하면 잠금 / 해제됩니다. 잠기지 않은 칸은 다음 뽑기에서 모두 바뀝니다.</p><div class="bls-slots"></div></section>
-  <div class="bls-dashboard" aria-live="polite"><div><span>누적 사용 열쇠</span><strong class="bls-keys">0개</strong></div><div><span>뽑기 횟수</span><strong class="bls-rolls">0회</strong></div><div><span>다음 뽑기 비용</span><strong class="bls-cost">5개</strong></div><div><span>목표 충족</span><strong class="bls-progress">0 / 5</strong></div></div>
+  <div class="bls-dashboard" aria-live="polite"><div><span>누적 사용 열쇠</span><strong class="bls-keys">0개</strong></div><div><span>뽑기 횟수</span><strong class="bls-rolls">0회</strong></div><div><span>다음 뽑기 비용</span><strong class="bls-cost">5개</strong></div><div><span>신화 확정 게이지</span><strong class="bls-gauge">0 / 500</strong></div><div><span>목표 충족</span><strong class="bls-progress">0 / 5</strong></div></div>
   <div class="bls-actions"><button type="button" data-action="roll">1회 뽑기</button><button type="button" data-action="auto" aria-label="목표까지 자동 뽑기">목표까지 자동</button><button type="button" data-action="stop" disabled>자동 뽑기 중지</button><button type="button" data-action="reset">초기화</button></div>
   <p class="bls-status" role="status">목표를 설정하고 뽑기를 시작하세요.</p>
-  <details class="bls-info"><summary>열쇠 비용과 시뮬레이션 기준</summary><p>잠금 0개: 5열쇠 / 1개: 10열쇠 / 2개: 20열쇠 / 3개: 30열쇠. 뽑기 직전 잠금 수로 비용을 계산합니다.</p><p>5칸은 서로 다른 블롭으로 추첨합니다. 잠긴 블롭과 이번 뽑기에서 나온 블롭은 나머지 칸의 추첨에서 제외합니다. 퍼센트는 해당 등급 내 수치 위치를 나타내는 시뮬레이션 값이며 실제 효과 증가율과 다릅니다. 사용자 지정 확률이며 게임의 실제 등급 확률을 재현한 것은 아닙니다.</p><p>자동 뽑기는 현재 결과가 모든 목표를 충족하면 종료합니다. 횟수 제한 없이 목표 달성까지 계속 진행합니다. 중지 버튼으로 언제든 멈추고 누적을 유지한 채 이어갈 수 있습니다. 페이지를 새로고침하면 기록이 초기화됩니다.</p></details>`;
+  <details class="bls-info"><summary>열쇠 비용과 시뮬레이션 기준</summary><p>잠금 0개: 5열쇠 / 1개: 10열쇠 / 2개: 20열쇠 / 3개: 30열쇠. 뽑기 직전 잠금 수로 비용을 계산합니다.</p><p>5칸은 서로 다른 블롭으로 추첨합니다. 잠긴 블롭과 이번 뽑기에서 나온 블롭은 나머지 칸의 추첨에서 제외합니다. 퍼센트는 해당 등급 내 수치 위치를 나타내는 시뮬레이션 값이며 실제 효과 증가율과 다릅니다. 등급 확률은 인게임 안내의 일반 35%·희귀 30%·영웅 25%·전설 9%·신화 1%를 적용합니다.</p><p>사용한 열쇠만큼 확정 게이지가 증가합니다. 500 이상을 채운 다음 뽑기는 잠기지 않은 칸 중 하나를 신화로 보장합니다. 확정 뽑기에서 500을 차감하고 초과분과 이번에 사용한 열쇠는 다음 게이지에 남습니다. 다른 칸도 일반 확률로 신화가 나올 수 있습니다.</p><p>자동 뽑기는 현재 결과가 모든 목표를 충족하면 종료합니다. 횟수 제한 없이 목표 달성까지 계속 진행합니다. 중지 버튼으로 언제든 멈추고 누적을 유지한 채 이어갈 수 있습니다. 페이지를 새로고침하면 기록이 초기화됩니다.</p></details>`;
   const $=s=>root.querySelector(s),action=n=>$(`[data-action="${n}"]`);
   const picker=document.createElement('dialog');
   picker.className='bls-picker';picker.setAttribute('aria-labelledby','blsPickerTitle');
@@ -118,6 +129,7 @@
       const f=slot&&byId.get(slot.id);
       return `<button type="button" class="bls-slot ${slot?.locked?'is-locked':''} ${owner[i]>=0?'is-matched':''}" data-slot="${i}" ${slot?`data-grade="${slot.grade}"`:''} aria-pressed="${!!slot?.locked}" ${!slot?'disabled':''} aria-label="${i+1}번 칸 ${slot?`${esc(f.name)} ${GRADES[slot.grade]} ${slot.percent}% ${slot.locked?'잠금 해제':'잠금'}`:'비어 있음'}"><span class="bls-slot-number">${i+1}번 칸</span>${slot?`<img src="${f.image}" alt=""><strong>${esc(f.name)}</strong><span class="bls-grade-badge" data-grade="${slot.grade}">${GRADES[slot.grade]}</span><span class="bls-slot-percent">${slot.percent}%</span><span class="bls-slot-lock">${slot.locked?'🔒 잠김':'터치하여 잠금'}</span><span class="bls-match-label">${owner[i]>=0?'✓ 목표 충족':'목표 미충족'}</span>`:'<span class="bls-empty">?</span><strong>첫 뽑기를 기다려요</strong>'}</button>`;
     }).join('');
+    $('.bls-gauge').textContent=`${fmt(state.gauge)} / 500${state.gauge>=PITY_LIMIT?' · 다음 뽑기 신화 확정':''}`;
     $('.bls-keys').textContent=`${fmt(state.keys)}개`;$('.bls-rolls').textContent=`${fmt(state.rolls)}회`;$('.bls-cost').textContent=`${cost(state)}개`;$('.bls-progress').textContent=`${count} / ${goals.length}`;$('.bls-lock-count').textContent=`잠금 ${lockCount(state)} / 3`;
     action('roll').disabled=running;action('auto').disabled=running||!goals.length||complete(state,goals);action('stop').disabled=!running;
   }
