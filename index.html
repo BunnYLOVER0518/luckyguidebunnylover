@@ -1283,6 +1283,7 @@
 </style>
 <script src="js/blob-assets.js?v=20260928-layout"></script>
 <link rel="stylesheet" href="css/blob-simulator.css?v=20261119-3">
+<link rel="stylesheet" href="css/gold-calculator.css?v=20261209-1">
 </head>
 <body>
 
@@ -1321,6 +1322,7 @@
       <button type="button" class="desktop-nav-item" data-page="raysword">레이 검 소환</button>
       <button type="button" class="desktop-nav-item" data-page="monopolyshop">모노폴리 상점</button>
     <button type="button" class="desktop-nav-item" data-page="breaksim">돌파 시뮬레이션</button>
+    <button type="button" class="desktop-nav-item" data-page="goldcalc">골드 계산기</button>
     <button type="button" class="desktop-nav-item" data-page="conquest">길드 점령전</button>
     <button type="button" class="desktop-nav-item" data-page="guild">리미티드 길드</button>
     </nav>
@@ -1382,6 +1384,7 @@
     <button type="button" class="menu-item" data-page="raysword">레이 검 소환</button>
       <button type="button" class="menu-item" data-page="monopolyshop">모노폴리 상점</button>
     <button type="button" class="menu-item" data-page="breaksim">돌파 시뮬레이션</button>
+    <button type="button" class="menu-item" data-page="goldcalc">골드 계산기</button>
     <button type="button" class="menu-item" data-page="conquest">길드 점령전</button>
     <div class="menu-item" data-page="guild">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20c.4-4 2.3-6 5.5-6s5.1 2 5.5 6M13 15c1-.8 2.2-1.2 3.6-1.2 2.8 0 4.4 1.8 4.9 5.2"/></svg>
@@ -2039,6 +2042,8 @@
     </main>
   </div>
 
+<div id="goldcalcPage" style="display:none;"><main id="goldCalculator"></main></div>
+<script type="application/json" id="goldCalculatorData">{"sourceVersion":"2.0.19","waveGroup":6,"waves":[[1,0,40.0],[2,20,40.0],[3,20,40.0],[4,20,40.0],[5,20,40.0],[6,20,40.0],[7,20,40.0],[8,20,40.0],[9,20,40.0],[10,20,200.0],[11,20,80.0],[12,20,80.0],[13,20,80.0],[14,20,80.0],[15,20,80.0],[16,20,80.0],[17,20,80.0],[18,20,80.0],[19,20,80.0],[20,20,200.0],[21,20,80.0],[22,20,80.0],[23,20,80.0],[24,20,80.0],[25,20,80.0],[26,20,80.0],[27,20,80.0],[28,20,80.0],[29,20,80.0],[30,20,200.0],[31,20,80.0],[32,20,80.0],[33,20,80.0],[34,20,80.0],[35,20,80.0],[36,20,80.0],[37,20,80.0],[38,20,80.0],[39,20,80.0],[40,20,200.0],[41,20,80.0],[42,20,80.0],[43,20,80.0],[44,20,80.0],[45,20,80.0],[46,20,80.0],[47,20,80.0],[48,20,80.0],[49,20,80.0],[50,20,200.0],[51,20,80.0],[52,20,80.0],[53,20,80.0],[54,20,80.0],[55,20,80.0],[56,20,80.0],[57,20,80.0],[58,20,80.0],[59,20,80.0],[60,20,200.0],[61,20,80.0],[62,20,80.0],[63,20,80.0],[64,20,80.0],[65,20,80.0],[66,20,80.0],[67,20,80.0],[68,20,80.0],[69,20,80.0],[70,20,200.0],[71,20,80.0],[72,20,80.0],[73,20,80.0],[74,20,80.0],[75,20,80.0],[76,20,80.0],[77,20,80.0],[78,20,80.0],[79,20,80.0],[80,20,200.0]]}</script>
 <div id="breaksimPage" style="display:none;"><main class="guild-wrap"><section id="breakthroughSimulator"></section></main></div>
 <link rel="stylesheet" href="css/breakthrough-simulator.css?v=20261119-1">
 <div id="conquestPage" style="display:none;"><main class="guild-wrap"><section id="guildConquest" aria-label="길드 점령전 분배" data-capacities="8,10,8,8,10,10,15,8,8,15,8,8,10,8,8" data-member-limit="3" data-bosses="그란도르,그란도르,그란도르,블링카,나하투,그란도르,그란도르,나하투,미라지,블링카,그란도르,나하투,미라지,블링카,미라지" data-restricted-zones="2,4,7,9,13" data-boss-image-base="assets/conquest-bosses"></section></main></div>
@@ -4734,6 +4739,7 @@ function showHeroDetailPage(heroName, options = {}){
   bossPage.style.display = 'none';
   guildPage.style.display = 'none';
   document.getElementById('conquestPage').style.display = 'none';
+  document.getElementById('goldcalcPage').style.display = 'none';
   document.getElementById('breaksimPage').style.display = 'none';
   heroDetailPage.style.display = '';
   mainTabs.style.display = 'none';
@@ -5146,10 +5152,12 @@ pageNavigationItems.forEach(item=>{
     bossPage.style.display = page === 'boss' ? '' : 'none';
     guildPage.style.display = page === 'guild' ? '' : 'none';
     document.getElementById('conquestPage').style.display = page === 'conquest' ? '' : 'none';
+    document.getElementById('goldcalcPage').style.display = page === 'goldcalc' ? '' : 'none';
     document.getElementById('breaksimPage').style.display = page === 'breaksim' ? '' : 'none';
     heroDetailPage.style.display = 'none';
     mainTabs.style.display = page === 'guide' ? '' : 'none';
     pageTitle.textContent = page === 'guide' ? '운빨존많겜 종합 가이드'
+      : page === 'goldcalc' ? '골드 계산기'
       : page === 'breaksim' ? '돌파 시뮬레이션'
       : page === 'conquest' ? '길드 점령전'
       : page === 'raysword' ? '레이 검 소환'
@@ -6084,5 +6092,6 @@ render();
 <script src="js/rune-chat.js?v=20261203-critical-runes"></script>
 <script src="js/breakthrough-simulator.js?v=20261119-1"></script>
 <script src="js/blob-simulator.js?v=20261205-weights-pity"></script>
+<script src="js/gold-calculator.js?v=20261209-1"></script>
 </body>
 </html>
