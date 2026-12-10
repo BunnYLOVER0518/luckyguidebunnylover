@@ -4,7 +4,7 @@ window.GUILD_MEMBERS = [
   {"id":"member-7e7e3dc7556db30ab7be","name":"ᴸᴹ  팬텀. 98🐯 ᵐᵃˣ ⏩️","role":"운영진","image":"guild-members/member-002.jpg","intro":""},
   {"id":"member-1a5d097dbec18697d827","name":"ᴸᴹ 림춘봉. 89🐍⏩️","role":"운영진","image":"guild-members/member-004.jpg","intro":""},
   {"id":"member-b7de980cfc917ee0d4e7","name":"ᴸᴹ BunnY 00🐲 ᵐᵃˣ","role":"운영진","image":"guild-members/member-003.jpg","intro":""},
-  {"id":"member-752c46a743c84b9c8bfe","name":"태  리. 92🐵ᵐᵃˣ ⏩️","role":"리미티드 1기","image":"guild-members/member-007.jpg","intro":""},
+  {"id":"member-752c46a743c84b9c8bfe","name":"태  리. 92🐵ᵐᵃˣ ⏩️","role":"운영진","image":"guild-members/member-007.jpg","intro":""},
   {"id":"member-e03b3cafac0dff86e632","name":"ᴸᴹ  HonG  95🐷ᵐᵃˣ","role":"리미티드 1기","image":"guild-members/member-010.jpg","intro":""},
   {"id":"member-acb305d3a079f3800844","name":"ᴸᴹ  감자. 93⁹⁹⁹ ⏩️","role":"리미티드 1기","image":"guild-members/member-011.jpg","intro":""},
   {"id":"member-767a12ef961e9eb42258","name":"ᴸᴹ  개구리폭죽쑈. 02🐴ᵐᵃˣ","role":"리미티드 1기","image":"guild-members/member-012.jpg","intro":""},
