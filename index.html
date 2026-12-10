@@ -1113,6 +1113,12 @@
     display:inline-flex; align-items:center; min-height:26px; padding:5px 9px; border:1px solid rgba(122,47,36,.14);
     border-radius:8px; background:rgba(255,255,255,.5); color:#655545; font-size:10.5px; font-weight:850;
   }
+  .guild-copy{margin:18px 0;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+  .guild-copy-actions{display:flex;flex-wrap:wrap;gap:8px}
+  .guild-copy button{padding:10px 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;cursor:pointer}
+  .guild-copy button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .guild-copy p{font-size:13px;color:var(--muted);line-height:1.6}
+  .guild-copy textarea{box-sizing:border-box;width:100%;min-height:180px;padding:12px;background:var(--surface);color:var(--text);border:1px solid var(--border);font:inherit}
   .guild-counts{ display:flex; flex-wrap:wrap; gap:10px; }
   .guild-count{
     position:relative; z-index:1; flex:0 0 auto; min-width:112px; padding:17px 20px; border:1px solid rgba(122,47,36,.18);
@@ -2037,6 +2043,18 @@
           <div class="guild-count"><strong id="guildFirstMemberCount">34</strong><span>1기 함께하는 인원</span></div>
           <div class="guild-count"><strong id="guildSecondMemberCount">9</strong><span>2기 함께하는 인원</span></div>
         </div>
+      </section>
+      <section class="guild-copy" aria-label="길드 명단 텍스트 복사">
+        <div class="guild-copy-actions">
+          <button type="button" data-guild-copy="first">1기 명단 복사</button>
+          <button type="button" data-guild-copy="second">2기 명단 복사</button>
+          <button type="button" data-guild-copy="reserve">예비길드원 명단 복사</button>
+          <button type="button" data-guild-copy="mercenary">용병 명단 복사</button>
+          <button type="button" data-guild-copy="all">전체 명단 복사</button>
+        </div>
+        <p>분류별 인원수와 닉네임을 한 줄에 한 명씩 복사합니다. 1기에는 길드장·부길드장·운영진, 2기에는 2기 길드장이 포함됩니다.</p>
+        <p id="guildCopyStatus" role="status" aria-live="polite"></p>
+        <textarea id="guildCopyFallback" aria-label="직접 복사할 길드 명단" readonly hidden></textarea>
       </section>
       <div id="guildRoster"></div>
     </main>
@@ -5085,6 +5103,36 @@ const heroDetailBackBtn = document.getElementById('heroDetailBackBtn');
 const mainTabs = document.getElementById('mainTabs');
 const pageTitle = document.getElementById('pageTitle');
 
+const GUILD_COPY_GROUPS = [
+  {key:'first',title:'리미티드 1기',roles:['길드장','부길드장','운영진','리미티드 1기']},
+  {key:'second',title:'리미티드 2기',roles:['리미티드 2기 길드장','리미티드2기']},
+  {key:'reserve',title:'예비길드원',roles:['예비 길드원']},
+  {key:'mercenary',title:'용병',roles:['용병']}
+];
+function guildCopyMembers(group){
+  const members=Array.isArray(window.GUILD_MEMBERS)?window.GUILD_MEMBERS:[];
+  return group.roles.flatMap(role=>members.filter(member=>member.role===role));
+}
+function guildRosterText(key){
+  return GUILD_COPY_GROUPS.filter(group=>key==='all'||group.key===key).map(group=>{
+    const members=guildCopyMembers(group);
+    return [`${group.title} (${members.length}명)`,...members.map(member=>member.name)].join('\n');
+  }).join('\n\n');
+}
+document.querySelectorAll('[data-guild-copy]').forEach(button=>button.addEventListener('click',async()=>{
+  const text=guildRosterText(button.dataset.guildCopy);
+  const status=document.getElementById('guildCopyStatus'),fallback=document.getElementById('guildCopyFallback');
+  const buttons=document.querySelectorAll('[data-guild-copy]');
+  buttons.forEach(item=>item.disabled=true);fallback.hidden=true;fallback.value='';
+  try{
+    if(!navigator.clipboard?.writeText)throw new Error('Clipboard unavailable');
+    await navigator.clipboard.writeText(text);
+    status.textContent=`${button.textContent.replace(' 복사','')}를 복사했습니다.`;
+  }catch{
+    fallback.value=text;fallback.hidden=false;fallback.focus();fallback.select();
+    status.textContent='자동 복사를 사용할 수 없습니다. 아래 선택된 명단을 직접 복사해주세요.';
+  }finally{buttons.forEach(item=>item.disabled=false);}
+}));
 function renderGuildMembers(){
   const members = Array.isArray(window.GUILD_MEMBERS) ? window.GUILD_MEMBERS : [];
   const groups = [
@@ -5095,8 +5143,8 @@ function renderGuildMembers(){
     { title:'용병', roles:['용병'], className:'mercenary' }
   ];
   guildMemberCount.textContent = members.filter(member=>!['예비 길드원','용병'].includes(member.role)).length;
-  guildFirstMemberCount.textContent = members.filter(member=>['길드장','부길드장','운영진','리미티드 1기'].includes(member.role)).length;
-  guildSecondMemberCount.textContent = members.filter(member=>['리미티드 2기 길드장','리미티드2기'].includes(member.role)).length;
+  guildFirstMemberCount.textContent = guildCopyMembers(GUILD_COPY_GROUPS[0]).length;
+  guildSecondMemberCount.textContent = guildCopyMembers(GUILD_COPY_GROUPS[1]).length;
   guildRoster.innerHTML = groups.map(group=>{
     const grouped = group.roles.flatMap(role => members.filter(member=>member.role === role));
     if(!grouped.length) return '';
