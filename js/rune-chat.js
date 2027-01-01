@@ -36,7 +36,7 @@
   function continueQuestion(data, previous, question, previousHero, previousReply=null){
     const q=expandPartialRunes(data,normalize(question)), old=expandPartialRunes(data,normalize(previous));
     if(!old)return question;
-    const heroes=[...new Set([...data.raw.map(r=>r.hero),...data.supporters.map(r=>r.support)])];
+    const heroes=[...new Set([...data.raw.map(r=>r.hero),...data.supporters.map(r=>r.support),'신비한 카멜레온'])];
     const aliases=h=>[compact(h),compact(h.split(' ').at(-1))];
     const found=heroes.filter(h=>aliases(h).some(a=>q.replaceAll('레이드','').includes(a)));
     const hero=previousHero||heroes.find(h=>aliases(h).some(a=>old.replaceAll('레이드','').includes(a)));
@@ -161,12 +161,74 @@
     const top=rows[0],tied=rows.filter(r=>Math.abs(r.gainPercent-top.gainPercent)<1e-9).length>1;
     return result([heading,...(s.excluded.length?['제외한 룬: '+[...new Set(s.excluded)].join(', ')]:[]),s.named.length===2?`요청한 ${label(top)} 조합의 계산 결과입니다.`:`이 조건에서 ${s.named.length===1?s.named[0].name+((s.named[0].name.charCodeAt(s.named[0].name.length-1)-0xac00)%28?'을':'를')+' 포함한 조합 중 ':''}${label(top)} 조합이 ${tied?'공동 ':''}1위입니다.`,`${metric} (무룬 대비)`,...rows.slice(0,3).map((r,i)=>`${i+1}. ${format(r)}`),...(rows.length>1?['그다음 후보는 '+rows.slice(1,3).map(label).join(', ')+' 조합입니다.']:[])].join('\n'));
   }
+  function chameleonRunes(data,q,options){
+    const hero='신비한 카멜레온',bond=/유대감|서포터|서폿/.test(q);
+    const paired=/2룬|룬2개|조합|두룬|양룬|두개|\+|한자리|고정|하나더|나머지/.test(q);
+    const deck=/물딜|물리덱|아토/.test(q)?'물리':/마딜|마법덱|대냥/.test(q)?'마법':options.deck;
+    let party=/쌍둥이|슬라임/.test(q)?'쌍둥이 슬라임':/골렘/.test(q)?'거대 골렘':/로봇/.test(q)?'거대 전기로봇':
+      /레이드/.test(q)?'길드 레이드':!bond&&!/태초|침공/.test(q)&&options.scenario==='raid'?'길드 레이드':'';
+    if(bond&&(party||q.includes('침공')))return {hero,text:'유대감은 태초 80 물딜과 마딜만 비교합니다.'};
+    if(!party&&q.includes('침공'))return {hero,need:'variant',choices:['쌍둥이 슬라임','거대 골렘','거대 전기로봇'],text:'침공 보스를 골라 주세요.'};
+    if(!party&&!deck)return {hero,need:'deck',choices:['물리','마법'],text:'태초 80 편성을 골라 주세요.'};
+    if(!party)party=deck==='물리'?'태초 80 물딜':'태초 80 마딜';
+    const magic=/마딜|골렘|슬라임/.test(party);
+    const helper=/(?:지원|아토|대냥(?:법사)?)(없음|미배치|\d+)(?:레벨|렙)?/;
+    const sm=q.match(helper),levelText=q.replace(helper,'');
+    const support=sm?Number(sm[1])||0:/미배치|지원없/.test(q)?0:Number(options.support===0?0:options.support||defaultSupport(magic?'마법':'물리'));
+    const level=Number(levelText.match(/(\d+)(?:레벨|렙)|lv\.?\d+/)?.[0].replace(/\D/g,'')||options.level||25);
+    const rows=(paired?data.chameleonDual:data.chameleonSingle)[bond?'bond':'cases'][[party,support,level].join('|')];
+    if(!rows)return {hero,text:'카멜레온 레벨과 지원 레벨을 확인해 주세요. 지원은 0·6·12레벨을 비교할 수 있습니다.'};
+    const hits=mentions(data,q.replace(/물리덱|마법덱/g,''));
+    let gradeText=q;
+    const excluded=[],wanted=[];
+    for(const hit of hits){
+      gradeText=gradeText.replace(compact(hit.name),'');
+      (/^(?:의룬|룬)?(?:은|는|이|가|을|를)?(?:없|제외|빼|말고)/.test(q.replace(/물리덱|마법덱/g,'').slice(hit.end))?excluded:wanted).push(hit.name);
+    }
+    if(wanted.some(name=>['마력','순환','신속','흡수','연쇄','마력 순환'].includes(name))){
+      return {hero,text:'카멜레온의 불러오기는 아군 궁극기를 저장해 발동하므로 마나 회복과 쿨타임 감소 전용 룬은 비교에서 제외했습니다.'};
+    }
+    const grade=gradeText.match(/전설|신화|불멸|초월/)?.[0]||options.grade||'신화';
+    if(paired){
+      const grades=gradeText.match(/전설|신화|불멸|초월/g)||[grade];
+      if(grades.length===1)grades.push(grade);
+      if(!bond&&grades.some(g=>g!=='신화'))return {hero,text:'카멜레온 딜러 2룬은 신화 + 신화만 비교합니다.'};
+      if(bond&&level===6)return {hero,text:'6레벨은 유대감 습득 전이므로 모든 서포터 조합이 0%입니다.'};
+      const title=[hero+' '+level+'레벨',party,support?(magic?'대냥법사':'시공 아토')+' '+support+'레벨':'지원 없음',bond?'유대감 평균 증가율':'총 기여 DPM 증가율'].join(' · ');
+      const picked=[];
+      for(const row of rows){
+        const pair=bond?row.slice(0,2).map(i=>data.catalog[i]):row[0].map(name=>({grade:'신화',name}));
+        if(pair[0].grade!==grades[0])pair.reverse();
+        if(pair.some((r,i)=>r.grade!==grades[i]||excluded.includes(r.name)))continue;
+        if(!wanted.every(n=>pair.some(r=>r.name===n)))continue;
+        if(grades[0]!==grades[1]&&wanted.some(n=>{
+          const explicit=q.match(new RegExp('(전설|신화|불멸|초월)'+compact(n)))?.[1];
+          return explicit&&!pair.some(r=>r.name===n&&r.grade===explicit);
+        }))continue;
+        picked.push({pair,gain:row[bond?2:1],se:row[bond?3:4]});
+        if(picked.length===3)break;
+      }
+      if(!picked.length)return {hero,text:title+'\n'+(bond?'해당 등급의 서로 다른 서포터 룬 2개를 선택해 주세요.':'이 조건에서는 단일 증가율이 각각 5% 이상인 서로 다른 신화 룬만 2룬으로 비교합니다.')};
+      const runes=picked[0].pair.map(r=>r.name);
+      const lines=picked.map(x=>x.pair.map(r=>r.grade+' '+r.name).join(' + ')+'  '+x.gain.toFixed(3)+'% (±'+x.se.toFixed(3)+'%p)');
+      const caution=bond?(picked.some(x=>x.pair.some(r=>r.name==='무한 난타'))?'무한 난타는 불러오기를 막아 총 기여 DPM이 줄 수 있습니다.':''):'누적형 룬은 최대 중첩 기준입니다.';
+      return {hero,excluded,runes,text:[title,...lines,'무룬 대비 추정치 · ± 표준오차',caution].filter(Boolean).join('\n')};
+    }
+    const list=rows.map(([i,v,d,se])=>({name:data.catalog[i].name,grade:data.catalog[i].grade,gain:bond?v:v-100,error:bond?d:se}))
+      .filter(r=>r.grade===grade&&!excluded.includes(r.name)&&(!wanted.length||wanted.includes(r.name))).sort((a,b)=>b.gain-a.gain);
+    const title=[hero+' '+level+'레벨',party,support?(magic?'대냥법사':'시공 아토')+' '+support+'레벨':'지원 없음',grade,bond?'유대감 평균 증가율':'총 기여 DPM 증가율'].join(' · ');
+    if(bond&&level===6)return {hero,text:title+'\n6레벨은 유대감 습득 전이므로 모든 서포터 룬이 0%입니다.'};
+    if(!list.length||wanted.some(n=>!list.some(x=>x.name===n)))return {hero,text:title+'\n선택한 조건에서 해당 룬의 1룬 자료가 없습니다.'};
+    const top=list.slice(0,wanted.length||3);
+    return {hero,excluded,runes:top.map(r=>r.name),text:[title,...top.map(r=>r.name+' '+r.gain.toFixed(3)+'% (±'+r.error.toFixed(3)+'%p)'),'무룬 대비 추정치 · ± 표준오차'+(bond?(top.some(r=>r.name==='무한 난타')?'\n무한 난타는 궁극기 불러오기를 막아 총 기여 DPM이 줄어들 수 있습니다.':''):' · 누적형 최대 중첩')].join('\n')};
+  }
   function answer(data, question, options = {}) {
     const q = expandPartialRunes(data,normalize(question));
     if(/시간(?!역행)|집중조(?!준)/.test(q))return {text:'시간 역행은 “시역”, 집중 조준은 “집조”로 적어 주세요. 정식 이름도 사용할 수 있습니다.'};
     if(/누가|누구|어떤영웅|어느영웅|추천영웅|영웅추천/.test(q))return recommendWearers(data,q,options);
-    const heroes = [...new Set([...data.raw.map(r => r.hero), ...data.supporters.map(r => r.support)])];
+    const heroes = [...new Set([...data.raw.map(r => r.hero), ...data.supporters.map(r => r.support),'신비한 카멜레온'])];
     const found = heroes.filter(h => [h, h.split(' ').at(-1)].some(a => q.replaceAll('레이드','').includes(compact(a))));
+    if(data.chameleonSingle&&(q.includes('카멜레온')||(!found.length&&options.hero==='신비한 카멜레온')))return chameleonRunes(data,q,options);
     if (found.length > 1) return {text:'영웅을 한 명씩 질문해 주세요.'};
     const hero = found[0] || options.hero;
     if (!heroes.includes(hero)) return {text:'어떤 영웅의 룬인가요? 아래에서 영웅을 골라 주세요.', need:'hero', choices:heroes};
