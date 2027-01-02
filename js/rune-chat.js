@@ -194,7 +194,7 @@
       if(grades.length===1)grades.push(grade);
       if(!bond&&grades.some(g=>g!=='신화'))return {hero,text:'카멜레온 딜러 2룬은 신화 + 신화만 비교합니다.'};
       if(bond&&level===6)return {hero,text:'6레벨은 유대감 습득 전이므로 모든 서포터 조합이 0%입니다.'};
-      const title=[hero+' '+level+'레벨',party,support?(magic?'대냥법사':'시공 아토')+' '+support+'레벨':'지원 없음',bond?'유대감 평균 증가율':'총 기여 DPM 증가율'].join(' · ');
+      const title=[hero+' '+level+'레벨',party,support?(magic?'대냥법사':'시공 아토')+' '+support+'레벨':'지원 없음',bond?'유대감 평균 증가율':'자체딜 + 딜러 평균 유대감 기준 DPM 증가율'].join(' · ');
       const picked=[];
       for(const row of rows){
         const pair=bond?row.slice(0,2).map(i=>data.catalog[i]):row[0].map(name=>({grade:'신화',name}));
@@ -211,16 +211,16 @@
       if(!picked.length)return {hero,text:title+'\n'+(bond?'해당 등급의 서로 다른 서포터 룬 2개를 선택해 주세요.':'이 조건에서는 단일 증가율이 각각 5% 이상인 서로 다른 신화 룬만 2룬으로 비교합니다.')};
       const runes=picked[0].pair.map(r=>r.name);
       const lines=picked.map(x=>x.pair.map(r=>r.grade+' '+r.name).join(' + ')+'  '+x.gain.toFixed(3)+'% (±'+x.se.toFixed(3)+'%p)');
-      const caution=bond?(picked.some(x=>x.pair.some(r=>r.name==='무한 난타'))?'무한 난타는 불러오기를 막아 총 기여 DPM이 줄 수 있습니다.':''):'누적형 룬은 최대 중첩 기준입니다.';
+      const caution=bond?(picked.some(x=>x.pair.some(r=>r.name==='무한 난타'))?'무한 난타는 불러오기를 막아 최종 DPM이 줄 수 있습니다.':''):'누적형 룬은 최대 중첩 기준입니다.';
       return {hero,excluded,runes,text:[title,...lines,'무룬 대비 추정치 · ± 표준오차',caution].filter(Boolean).join('\n')};
     }
     const list=rows.map(([i,v,d,se])=>({name:data.catalog[i].name,grade:data.catalog[i].grade,gain:bond?v:v-100,error:bond?d:se}))
       .filter(r=>r.grade===grade&&!excluded.includes(r.name)&&(!wanted.length||wanted.includes(r.name))).sort((a,b)=>b.gain-a.gain);
-    const title=[hero+' '+level+'레벨',party,support?(magic?'대냥법사':'시공 아토')+' '+support+'레벨':'지원 없음',grade,bond?'유대감 평균 증가율':'총 기여 DPM 증가율'].join(' · ');
+    const title=[hero+' '+level+'레벨',party,support?(magic?'대냥법사':'시공 아토')+' '+support+'레벨':'지원 없음',grade,bond?'유대감 평균 증가율':'자체딜 + 딜러 평균 유대감 기준 DPM 증가율'].join(' · ');
     if(bond&&level===6)return {hero,text:title+'\n6레벨은 유대감 습득 전이므로 모든 서포터 룬이 0%입니다.'};
     if(!list.length||wanted.some(n=>!list.some(x=>x.name===n)))return {hero,text:title+'\n선택한 조건에서 해당 룬의 1룬 자료가 없습니다.'};
     const top=list.slice(0,wanted.length||3);
-    return {hero,excluded,runes:top.map(r=>r.name),text:[title,...top.map(r=>r.name+' '+r.gain.toFixed(3)+'% (±'+r.error.toFixed(3)+'%p)'),'무룬 대비 추정치 · ± 표준오차'+(bond?(top.some(r=>r.name==='무한 난타')?'\n무한 난타는 궁극기 불러오기를 막아 총 기여 DPM이 줄어들 수 있습니다.':''):' · 누적형 최대 중첩')].join('\n')};
+    return {hero,excluded,runes:top.map(r=>r.name),text:[title,...top.map(r=>r.name+' '+r.gain.toFixed(3)+'% (±'+r.error.toFixed(3)+'%p)'),'무룬 대비 추정치 · ± 표준오차'+(bond?(top.some(r=>r.name==='무한 난타')?'\n무한 난타는 궁극기 불러오기를 막아 최종 DPM이 줄어들 수 있습니다.':''):' · 누적형 최대 중첩')].join('\n')};
   }
   function answer(data, question, options = {}) {
     const q = expandPartialRunes(data,normalize(question));
